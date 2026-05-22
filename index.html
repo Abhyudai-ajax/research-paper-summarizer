@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Research Paper Summarizer</title>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial;
+      padding: 40px;
+      background: #111827;
+      color: white;
+    }
+
+    button {
+      padding: 10px 20px;
+      background: #2563eb;
+      border: none;
+      color: white;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    input {
+      margin: 20px 0;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    function App() {
+      const testBackend = async () => {
+        const res = await fetch("http://localhost:5000/api/health");
+        const data = await res.json();
+
+        alert(JSON.stringify(data, null, 2));
+      };
+
+      return (
+        <div>
+          <h1>Research Paper Summarizer 🚀</h1>
+
+          <p>Frontend running successfully.</p>
+
+          <button onClick={testBackend}>
+            Test Backend Connection
+          </button>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
