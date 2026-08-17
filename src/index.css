@@ -2,92 +2,45 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-
-  body {
-    @apply bg-gradient-to-br from-gray-50 via-blue-50 to-purple-50;
-  }
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-@layer components {
-  .btn-primary {
-    @apply px-6 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-all shadow-md hover:shadow-lg;
-  }
-
-  .btn-secondary {
-    @apply px-6 py-2 bg-gray-200 text-gray-800 rounded-lg font-semibold hover:bg-gray-300 transition-all;
-  }
-
-  .btn-icon {
-    @apply p-2 hover:bg-gray-100 rounded-lg transition-all;
-  }
-
-  .card {
-    @apply bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition-all;
-  }
-
-  .card-interactive {
-    @apply card cursor-pointer hover:border-blue-400;
-  }
-
-  .input-field {
-    @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent;
-  }
-
-  .badge {
-    @apply inline-block px-3 py-1 rounded-full text-sm font-semibold;
-  }
-
-  .badge-primary {
-    @apply badge bg-blue-100 text-blue-800;
-  }
-
-  .badge-success {
-    @apply badge bg-green-100 text-green-800;
-  }
-
-  .badge-warning {
-    @apply badge bg-yellow-100 text-yellow-800;
-  }
-
-  .badge-error {
-    @apply badge bg-red-100 text-red-800;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
-@layer utilities {
-  .text-gradient {
-    @apply bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent;
-  }
-
-  .shadow-glow {
-    @apply shadow-lg;
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
-  }
-
-  .transition-smooth {
-    @apply transition-all duration-300 ease-out;
-  }
-
-  .truncate-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .truncate-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: linear-gradient(135deg, #f3f4f6 0%, #e0e7ff 100%);
+  min-height: 100vh;
 }
 
-/* Custom animations */
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+.btn-primary {
+  @apply px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-all shadow-md hover:shadow-lg;
+}
+
+.btn-secondary {
+  @apply px-4 py-2 bg-gray-200 text-gray-800 rounded-lg font-semibold hover:bg-gray-300 transition-all;
+}
+
+.card {
+  @apply bg-white rounded-lg p-6 border border-gray-200 shadow-sm hover:shadow-md transition-all;
+}
+
+.card-gradient {
+  @apply bg-gradient-to-br from-blue-50 to-purple-50 rounded-lg p-6 border border-gray-200;
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;
@@ -108,15 +61,6 @@
   }
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: -1000px 0;
-  }
-  100% {
-    background-position: 1000px 0;
-  }
-}
-
 .animate-slide-up {
   animation: slideUp 0.5s ease-out;
 }
@@ -125,13 +69,21 @@
   animation: fadeIn 0.3s ease-out;
 }
 
-.animate-shimmer {
-  animation: shimmer 2s infinite;
-  background: linear-gradient(90deg, #f0f0f0 0%, #f9f9f9 50%, #f0f0f0 100%);
-  background-size: 1000px 100%;
+.text-gradient {
+  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
-/* Scrollbar styling for webkit browsers */
+.shadow-glow {
+  box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+}
+
+.transition-all {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -144,14 +96,12 @@
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 4px;
-  transition: background 0.2s;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
 
-/* Focus visible for better accessibility */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
@@ -159,29 +109,13 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-/* Firefox focus visible */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible {
-  outline: 2px solid #3b82f6;
-  outline-offset: 2px;
-}
-
-/* Selection styling */
-::selection {
-  background-color: #3b82f6;
-  color: white;
-}
-
-::-moz-selection {
-  background-color: #3b82f6;
-  color: white;
-}
-
-/* Responsive typography */
 @media (max-width: 768px) {
-  html {
+  body {
     font-size: 14px;
+  }
+
+  .card {
+    @apply p-4;
   }
 
   h1 {
@@ -190,9 +124,5 @@ input:focus-visible {
 
   h2 {
     @apply text-xl;
-  }
-
-  h3 {
-    @apply text-lg;
   }
 }

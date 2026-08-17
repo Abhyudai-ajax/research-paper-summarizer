@@ -1,21 +1,93 @@
-//import pdf from 'pdf-parse';
 import axios from 'axios';
+import * as pdfParseModule from 'pdf-parse';
 import { storage } from '../config/storage.js';
 import { generateDynamicMockData } from '../utils/mockGenerator.js';
 
-// Clean markdown codes from JSON string if the model returns them
-const cleanJSONString = (raw) => {
-  let cleaned = raw.trim();
-  if (cleaned.startsWith('```json')) {
-    cleaned = cleaned.substring(7);
-  } else if (cleaned.startsWith('```')) {
-    cleaned = cleaned.substring(3);
-  }
-  if (cleaned.endsWith('```')) {
-    cleaned = cleaned.substring(0, cleaned.length - 3);
-  }
+const pdf = pdfParseModule.default || pdfParseModule;
+
+const cleanJSONString = (raw = '') => {
+  let cleaned = String(raw).trim();
+  if (cleaned.startsWith('```json')) cleaned = cleaned.substring(7);
+  else if (cleaned.startsWith('```')) cleaned = cleaned.substring(3);
+  if (cleaned.endsWith('```')) cleaned = cleaned.slice(0, -3);
   return cleaned.trim();
 };
+
+const parseJsonResponse = (raw) => {
+  try {
+    return JSON.parse(cleanJSONString(raw));
+  } catch (error) {
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}') + 1;
+    if (start >= 0 && end > start) {
+      return JSON.parse(cleanJSONString(raw.slice(start, end)));
+    }
+    throw new Error('Invalid JSON response from AI provider.');
+  }
+};
+
+const groqRequest = async (systemPrompt, userPrompt, model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile') => {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY not configured.');
+  }
+
+  const response = await axios.post(
+    'https://api.groq.com/openai/v1/chat/completions',
+    {
+      model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      timeout: 30000,
+    }
+  );
+
+  const content = response?.data?.choices?.[0]?.message?.content;
+  if (!content) {
+    throw new Error('Groq returned no response content.');
+  }
+
+  return parseJsonResponse(content);
+};
+
+const ensureSafeConcepts = (concepts = []) =>
+  concepts
+    .filter((concept) => concept && concept.term && concept.explanation)
+    .map((concept) => ({
+      term: String(concept.term).trim(),
+      explanation: String(concept.explanation).trim(),
+    }));
+
+const ensureSafeFlashcards = (cards = []) =>
+  cards
+    .filter((card) => card && card.front && card.back)
+    .map((card, index) => ({
+      id: card.id || `fc_${index + 1}`,
+      front: String(card.front).trim(),
+      back: String(card.back).trim(),
+      difficulty: String(card.difficulty || 'medium').toLowerCase(),
+    }));
+
+const ensureSafeQuiz = (questions = []) =>
+  questions
+    .filter((item) => item && item.question && Array.isArray(item.options) && item.options.length >= 2)
+    .map((item, index) => ({
+      id: item.id || `q_${index + 1}`,
+      question: String(item.question).trim(),
+      options: item.options.slice(0, 4).map((option) => String(option).trim()),
+      correct: Number.isInteger(item.correct) ? Number(item.correct) : 0,
+      explanation: String(item.explanation || 'This answer is based on the paper analysis.').trim(),
+    }));
 
 export const getPapers = async (req, res) => {
   try {
@@ -46,127 +118,74 @@ export const uploadPaper = async (req, res) => {
       return res.status(400).json({ error: 'No PDF file uploaded. Please upload a valid PDF.' });
     }
 
-    const fileName = req.file.originalname;
-    console.log(`Processing file: ${fileName} (${req.file.size} bytes)...`);
+    const fileName = req.file.originalname || 'uploaded-paper.pdf';
+    const buffer = req.file.buffer || Buffer.from('');
 
-    // 1. Extract Text from PDF Buffer
+    if (!buffer || buffer.length === 0) {
+      return res.status(400).json({ error: 'Uploaded PDF is empty.' });
+    }
+
+    console.log(`Processing file: ${fileName} (${buffer.length} bytes)...`);
+
     let text = '';
     try {
-      const pdfData = await pdf(req.file.buffer);
-      text = pdfData.text;
+      const pdfData = await pdf(buffer);
+      text = (pdfData && pdfData.text ? pdfData.text : '').trim();
     } catch (parseError) {
-      console.error('PDF parsing error:', parseError);
-      return res.status(400).json({
-        error: 'Failed to parse PDF text. Please check if the file is secure or corrupted.'
-      });
+      console.error('PDF parsing error:', parseError.message);
+      text = '';
     }
 
-    if (!text || text.trim().length < 50) {
-      console.log('PDF text is empty or too short. Using fallback extraction method.');
-      text = `Extracted Text from file: ${fileName}. Content was unreadable via pdf-parse, but file was successfully uploaded.`;
+    if (!text || text.trim().length < 40) {
+      console.log('PDF text is empty or too short. Using fallback extraction notice.');
+      text = `This uploaded file was named ${fileName}. The PDF text could not be extracted automatically, but the upload was accepted for analysis.`;
     }
 
+    let extractedData = generateDynamicMockData(fileName, text);
     const apiKey = process.env.GROQ_API_KEY;
-    const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 
-    let extractedData = null;
-
-    if (!apiKey) {
-      console.log('\x1b[33m%s\x1b[0m', '⚠️  Groq API Key not found. Generating rich dynamic metadata locally...');
-      extractedData = generateDynamicMockData(fileName, text);
-    } else {
-      console.log(`Calling Groq API (${model}) for analysis...`);
+    if (apiKey) {
       try {
-        // Limit the character set passed to avoid model token limits (approx 12,000 characters)
         const textSample = text.substring(0, 12000);
-
-        const systemPrompt = `You are a professional AI scientific research paper parser. You must analyze the text of the research paper and output a complete JSON object containing metadata, a summary, key terms, concepts, educational study flashcards, and a multiple-choice quiz.
-        
-        You must output EXACTLY a valid JSON object with the following structure:
+        const systemPrompt = `You are a professional scientific paper parser. Return ONLY valid JSON with this exact shape:
         {
-          "title": "Clean, official title of the paper",
-          "authors": "Comma-separated list of authors, or Vaswani et al. if not clear",
-          "summary": "A cohesive, professional 150-250 word summary of the paper's key goals, proposed model/architecture/methodology, key results, and significance.",
-          "keyTerms": ["list", "of", "4-6", "core", "technical", "keywords"],
-          "concepts": [
-            {
-              "term": "Technical term (e.g. self-attention)",
-              "explanation": "A clear, concise 1-2 sentence explanation of what this means in the context of the paper."
-            }
-          ],
-          "flashcards": [
-            {
-              "front": "A direct, clear question about a key concept, equation, or result.",
-              "back": "A concise, informative answer to the question.",
-              "difficulty": "easy" or "medium" or "hard"
-            }
-          ],
-          "quizzes": [
-            {
-              "question": "A conceptual multiple-choice question testing understanding of the paper's findings/methodology.",
-              "options": ["Option A", "Option B", "Option C", "Option D"],
-              "correct": 0, // Integer (0 to 3) representing the index of the correct option
-              "explanation": "A clear 1-2 sentence explanation of why this option is correct."
-            }
-          ]
-        }
+          "title": "paper title",
+          "authors": "comma-separated authors or 'Unknown Authors'",
+          "summary": "150-250 word summary",
+          "keyTerms": ["term1", "term2"],
+          "concepts": [{ "term": "term", "explanation": "explanation" }],
+          "flashcards": [{ "front": "question", "back": "answer", "difficulty": "easy|medium|hard" }],
+          "quizzes": [{ "question": "question", "options": ["A", "B", "C", "D"], "correct": 0, "explanation": "reason" }]
+        }`;
 
-        Follow these guidelines strictly:
-        - Generate exactly 4 to 6 key concepts.
-        - Generate exactly 4 to 6 flashcards.
-        - Generate exactly 3 to 5 quiz questions with unique choices.
-        - Make sure choices in quizzes are distinct and clear.
-        - Output MUST be valid JSON only. Do not add markdown explanation outside the JSON.`;
+        const userPrompt = `Analyze this paper text and return the JSON object.\n---\n${textSample}\n---`;
+        const data = await groqRequest(systemPrompt, userPrompt);
 
-        const userPrompt = `Here is the extracted text sample from the research paper "${fileName}":
-        ---
-        ${textSample}
-        ---
-        Analyze the text and return the requested JSON object.`;
-
-        const response = await axios.post(
-          'https://api.groq.com/openai/v1/chat/completions',
-          {
-            model: model,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt }
-            ],
-            temperature: 0.2,
-            response_format: { type: 'json_object' }
-          },
-          {
-            headers: {
-              'Authorization': `Bearer ${apiKey}`,
-              'Content-Type': 'application/json'
-            },
-            timeout: 25000 // 25s timeout
-          }
-        );
-
-        const rawContent = response.data.choices[0].message.content;
-        const cleanedContent = cleanJSONString(rawContent);
-        extractedData = JSON.parse(cleanedContent);
-        console.log('✅ Successfully extracted structured paper data from Groq API.');
-
+        extractedData = {
+          title: data.title || fileName.replace(/\.[^/.]+$/, '') || 'Untitled Paper',
+          authors: data.authors || 'Unknown Authors',
+          summary: data.summary || extractedData.summary,
+          keyTerms: Array.isArray(data.keyTerms) ? data.keyTerms : extractedData.keyTerms,
+          concepts: ensureSafeConcepts(data.concepts || extractedData.concepts),
+          flashcards: ensureSafeFlashcards(data.flashcards || extractedData.flashcards),
+          quizzes: ensureSafeQuiz(data.quizzes || extractedData.quizzes),
+        };
       } catch (apiError) {
-        console.error('Groq API call failure:', apiError.message);
-        console.log('\x1b[33m%s\x1b[0m', '⚠️  Falling back to dynamic local mock generator due to API error.');
-        extractedData = generateDynamicMockData(fileName, text);
+        console.error('Groq analysis failed for upload:', apiError.message);
       }
     }
 
-    // Save paper to storage
     const newPaper = await storage.createPaper({
-      title: extractedData.title || fileName.replace('.pdf', ''),
+      title: extractedData.title || fileName.replace(/\.[^/.]+$/, '') || 'Untitled Paper',
       authors: extractedData.authors || 'Unknown Authors',
-      text: text,
+      text,
       summary: extractedData.summary || 'Summary unavailable.',
       keyTerms: extractedData.keyTerms || [],
-      concepts: extractedData.concepts || [],
-      flashcards: extractedData.flashcards || [],
-      quizzes: extractedData.quizzes || [],
-      status: 'processed'
+      concepts: ensureSafeConcepts(extractedData.concepts || []),
+      flashcards: ensureSafeFlashcards(extractedData.flashcards || []),
+      quizzes: ensureSafeQuiz(extractedData.quizzes || []),
+      status: 'processed',
+      uploadDate: new Date().toISOString(),
     });
 
     return res.status(201).json(newPaper);
@@ -176,63 +195,103 @@ export const uploadPaper = async (req, res) => {
   }
 };
 
-export const generateFlashcards = async (req, res) => {
+export const generateSummary = async (req, res) => {
   try {
-    const paper = await storage.getPaperById(req.params.id);
+    const paperId = req.params.id || req.body.paperId || req.body.id;
+    const paper = await storage.getPaperById(paperId);
     if (!paper) {
       return res.status(404).json({ error: 'Paper not found.' });
     }
 
-    // If flashcards already exist, return them
-    if (paper.flashcards && paper.flashcards.length > 0) {
-      return res.status(200).json(paper.flashcards);
+    if (paper.summary && !req.body.forceRefresh) {
+      return res.status(200).json({ summary: paper.summary });
     }
 
-    // Otherwise, generate them dynamically using Groq or Fallback
-    const apiKey = process.env.GROQ_API_KEY;
-    let flashcards = [];
+    const fallback = generateDynamicMockData(paper.title, paper.text || '');
+    let summary = fallback.summary;
 
-    if (!apiKey) {
-      const mock = generateDynamicMockData(paper.title, paper.text);
-      flashcards = mock.flashcards;
-    } else {
+    if (process.env.GROQ_API_KEY) {
       try {
-        console.log('Generating flashcards via Groq API...');
-        const systemPrompt = `You are a helpful educational assistant. Based on the paper abstract and text snippet, output exactly a JSON object containing an array of study flashcards:
-        {
-          "flashcards": [
-            { "front": "Question...", "back": "Answer...", "difficulty": "medium" }
-          ]
-        }`;
-
-        const userPrompt = `Paper: ${paper.title}\nSummary: ${paper.summary}\nText Snippet:\n${paper.text.substring(0, 6000)}`;
-
-        const response = await axios.post(
-          'https://api.groq.com/openai/v1/chat/completions',
-          {
-            model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt }
-            ],
-            response_format: { type: 'json_object' }
-          },
-          {
-            headers: { 'Authorization': `Bearer ${apiKey}` },
-            timeout: 20000
-          }
+        const prompt = `Return only valid JSON: { "summary": "..." }\nPaper title: ${paper.title}\nText:\n${(paper.text || '').substring(0, 12000)}`;
+        const json = await groqRequest(
+          'You are a research summarization assistant. Produce a concise, professional summary in valid JSON only.',
+          prompt
         );
 
-        const parsed = JSON.parse(cleanJSONString(response.data.choices[0].message.content));
-        flashcards = parsed.flashcards || [];
-      } catch (err) {
-        console.error('Failed to generate flashcards via Groq:', err.message);
-        const mock = generateDynamicMockData(paper.title, paper.text);
-        flashcards = mock.flashcards;
+        if (json && json.summary) summary = json.summary;
+      } catch (error) {
+        console.error('Summary generation failed:', error.message);
       }
     }
 
-    // Save generated cards to database
+    await storage.updatePaper(paper.id || paper._id, { summary });
+    return res.status(200).json({ summary });
+  } catch (error) {
+    console.error('Error generating summary:', error);
+    return res.status(500).json({ error: 'Could not generate summary.' });
+  }
+};
+
+export const generateConcepts = async (req, res) => {
+  try {
+    const paperId = req.params.paperId || req.params.id || req.body.paperId;
+    const paper = await storage.getPaperById(paperId);
+    if (!paper) {
+      return res.status(404).json({ error: 'Paper not found.' });
+    }
+
+    if (Array.isArray(paper.concepts) && paper.concepts.length > 0 && !req.body.forceRefresh) {
+      return res.status(200).json(paper.concepts);
+    }
+
+    let concepts = generateDynamicMockData(paper.title, paper.text || '').concepts;
+
+    if (process.env.GROQ_API_KEY) {
+      try {
+        const json = await groqRequest(
+          'Return only valid JSON: { "concepts": [{ "term": "...", "explanation": "..." }] }',
+          `Paper title: ${paper.title}\nText:\n${(paper.text || '').substring(0, 12000)}`
+        );
+        concepts = ensureSafeConcepts(json.concepts || concepts);
+      } catch (error) {
+        console.error('Concept generation failed:', error.message);
+      }
+    }
+
+    await storage.updatePaper(paper.id || paper._id, { concepts });
+    return res.status(200).json(concepts);
+  } catch (error) {
+    console.error('Error generating concepts:', error);
+    return res.status(500).json({ error: 'Could not extract concepts.' });
+  }
+};
+
+export const generateFlashcards = async (req, res) => {
+  try {
+    const paperId = req.params.id || req.params.paperId || req.body.paperId;
+    const paper = await storage.getPaperById(paperId);
+    if (!paper) {
+      return res.status(404).json({ error: 'Paper not found.' });
+    }
+
+    if (Array.isArray(paper.flashcards) && paper.flashcards.length > 0 && !req.body.forceRefresh) {
+      return res.status(200).json(paper.flashcards);
+    }
+
+    let flashcards = generateDynamicMockData(paper.title, paper.text || '').flashcards;
+
+    if (process.env.GROQ_API_KEY) {
+      try {
+        const json = await groqRequest(
+          'Return only valid JSON: { "flashcards": [{ "front": "question", "back": "answer", "difficulty": "easy|medium|hard" }] }',
+          `Paper title: ${paper.title}\nSummary: ${paper.summary}\nText:\n${(paper.text || '').substring(0, 12000)}`
+        );
+        flashcards = ensureSafeFlashcards(json.flashcards || flashcards);
+      } catch (error) {
+        console.error('Flashcard generation failed:', error.message);
+      }
+    }
+
     await storage.updatePaper(paper.id || paper._id, { flashcards });
     return res.status(200).json(flashcards);
   } catch (error) {
@@ -243,66 +302,30 @@ export const generateFlashcards = async (req, res) => {
 
 export const generateQuiz = async (req, res) => {
   try {
-    const paper = await storage.getPaperById(req.params.id);
+    const paperId = req.params.id || req.params.paperId || req.body.paperId;
+    const paper = await storage.getPaperById(paperId);
     if (!paper) {
       return res.status(404).json({ error: 'Paper not found.' });
     }
 
-    // If quiz questions already exist, return them
-    if (paper.quizzes && paper.quizzes.length > 0) {
+    if (Array.isArray(paper.quizzes) && paper.quizzes.length > 0 && !req.body.forceRefresh) {
       return res.status(200).json(paper.quizzes);
     }
 
-    // Otherwise, generate them dynamically using Groq or Fallback
-    const apiKey = process.env.GROQ_API_KEY;
-    let quizzes = [];
+    let quizzes = generateDynamicMockData(paper.title, paper.text || '').quizzes;
 
-    if (!apiKey) {
-      const mock = generateDynamicMockData(paper.title, paper.text);
-      quizzes = mock.quizzes;
-    } else {
+    if (process.env.GROQ_API_KEY) {
       try {
-        console.log('Generating quiz via Groq API...');
-        const systemPrompt = `You are a helpful educational assistant. Based on the paper, output exactly a JSON object containing an array of multiple-choice quiz questions:
-        {
-          "quizzes": [
-            {
-              "question": "Question...",
-              "options": ["A", "B", "C", "D"],
-              "correct": 0,
-              "explanation": "Explanation..."
-            }
-          ]
-        }`;
-
-        const userPrompt = `Paper: ${paper.title}\nSummary: ${paper.summary}\nText Snippet:\n${paper.text.substring(0, 6000)}`;
-
-        const response = await axios.post(
-          'https://api.groq.com/openai/v1/chat/completions',
-          {
-            model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt }
-            ],
-            response_format: { type: 'json_object' }
-          },
-          {
-            headers: { 'Authorization': `Bearer ${apiKey}` },
-            timeout: 20000
-          }
+        const json = await groqRequest(
+          'Return only valid JSON: { "quizzes": [{ "question": "question", "options": ["A","B","C","D"], "correct": 0, "explanation": "reason" }] }',
+          `Paper title: ${paper.title}\nSummary: ${paper.summary}\nText:\n${(paper.text || '').substring(0, 12000)}`
         );
-
-        const parsed = JSON.parse(cleanJSONString(response.data.choices[0].message.content));
-        quizzes = parsed.quizzes || [];
-      } catch (err) {
-        console.error('Failed to generate quiz via Groq:', err.message);
-        const mock = generateDynamicMockData(paper.title, paper.text);
-        quizzes = mock.quizzes;
+        quizzes = ensureSafeQuiz(json.quizzes || quizzes);
+      } catch (error) {
+        console.error('Quiz generation failed:', error.message);
       }
     }
 
-    // Save generated quizzes to database
     await storage.updatePaper(paper.id || paper._id, { quizzes });
     return res.status(200).json(quizzes);
   } catch (error) {

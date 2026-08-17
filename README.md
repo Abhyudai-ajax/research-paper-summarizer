@@ -1,262 +1,228 @@
-# 🚀 Research Paper Summarizer
+# Research Paper Summarizer
 
-An AI-powered Research Paper Summarizer platform built with **React**, **Node.js**, **Express**, **MongoDB Atlas**, and **Groq AI**.
+A full-stack application for uploading research papers, extracting text, generating AI summaries, building concept maps, creating flashcards, and testing understanding with quiz questions.
 
-This project helps users:
+## Overview
 
-* Upload research papers
-* Generate AI summaries
-* Create flashcards
-* Generate quizzes
-* Extract important concepts
-* Manage research documents efficiently
+This project combines a Vite + React frontend with an Express backend. Users can upload a PDF, inspect it in the reader, generate summaries and learning materials, and review results from a dashboard designed for research study workflows.
 
----
+## Features
 
-# 📌 Features
+- PDF upload and validation
+- Real PDF text extraction with a fallback for unreadable documents
+- AI-powered summary generation using Groq when configured
+- Concept extraction and interactive concept exploration
+- Flashcard generation and card flipping study mode
+- Quiz generation with score tracking and results display
+- Local JSON fallback when MongoDB is unavailable
+- Responsive dashboard and paper reader UI
 
-## ✅ Frontend
+## Tech Stack
 
-* Modern React UI
-* Tailwind CSS styling
-* File upload interface
-* Research paper dashboard
-* Interactive AI responses
-* Responsive design
+Frontend:
+- React
+- Vite
+- Tailwind CSS
+- Recharts
+- Axios
 
-## ✅ Backend
+Backend:
+- Node.js
+- Express
+- MongoDB + Mongoose
+- Multer
+- pdf-parse
+- Groq API
 
-* Express.js REST API
-* MongoDB Atlas integration
-* Groq AI integration
-* Paper upload handling
-* Health monitoring endpoint
-* Modular backend architecture
+## Folder Structure
 
-## ✅ AI Features
-
-* AI-generated summaries
-* Flashcard generation
-* Quiz generation
-* Key point extraction
-* Research assistance
-
----
-
-# 🛠️ Tech Stack
-
-## Frontend
-
-* React
-* Vite
-* Tailwind CSS
-* Axios
-
-## Backend
-
-* Node.js
-* Express.js
-* MongoDB Atlas
-* Mongoose
-* Multer
-* Groq API
-
----
-
-# 📂 Project Structure
-
-```bash
+```text
 research-paper-summarizer/
-│
 ├── backend/
+│   ├── config/
 │   ├── controllers/
 │   ├── models/
 │   ├── routes/
 │   ├── utils/
-│   ├── temp/
-│   ├── server.js
-│   ├── .env
-│   └── package.json
-│
-├── public/
+│   ├── .env.example
+│   ├── package.json
+│   └── server.js
 ├── src/
 │   ├── components/
+│   ├── App.css
 │   ├── App.jsx
-│   ├── main.jsx
-│   └── index.css
-│
+│   ├── index.css
+│   └── main.jsx
+├── .gitignore
+├── FRONTEND_GUIDE.md
 ├── package.json
-├── vite.config.js
+├── postcss.config.js
+├── QUICK_REFERENCE.md
+├── README.md
+├── SETUP_GUIDE.md
 ├── tailwind.config.js
-└── postcss.config.js
+├── vite.config.js
+└── index.html
 ```
 
----
+## Environment Variables
 
-# ⚙️ Backend Setup
+Create a backend/.env file with values like:
 
-## 1️⃣ Clone Repository
+```env
+PORT=5000
+MONGODB_URI=
+GROQ_API_KEY=
+GROQ_MODEL=llama-3.3-70b-versatile
+```
+
+Notes:
+- Leave MONGODB_URI empty if you want to use the local JSON fallback.
+- Do not commit .env files or expose API keys in frontend code.
+- Keys only belong on the backend.
+
+## Installation
+
+Install frontend dependencies:
 
 ```bash
-git clone https://github.com/Abhyudai-ajax/research-paper-summarizer.git
-cd research-paper-summarizer
+npm install
 ```
 
----
-
-## 2️⃣ Backend Installation
+Install backend dependencies:
 
 ```bash
 cd backend
 npm install
 ```
 
----
+## Running the App
 
-## 3️⃣ Configure Environment Variables
-
-Create `.env` inside `backend/`
-
-```env
-PORT=5000
-MONGODB_URI=your_mongodb_uri
-GROQ_API_KEY=your_groq_api_key
-NODE_ENV=development
-CORS_ORIGIN=http://localhost:5173
-```
-
----
-
-## 4️⃣ Run Backend
+Frontend:
 
 ```bash
 npm run dev
 ```
 
-Expected Output:
+Backend:
 
 ```bash
-✅ Connected to MongoDB Atlas/Local Server.
-🚀 Express Server running on http://localhost:5000
-```
-
----
-
-# 💻 Frontend Setup
-
-## Install Frontend Dependencies
-
-```bash
-npm install
-```
-
----
-
-## Run Frontend
-
-```bash
+cd backend
 npm run dev
 ```
 
-Expected:
+The frontend runs on http://localhost:5173 and the backend on http://localhost:5000.
 
-```bash
-Local: http://localhost:5173
-```
+## API Endpoints
 
----
-
-# 🌐 API Endpoints
-
-## Health Check
+Health:
 
 ```http
 GET /api/health
 ```
 
----
+Paper library:
 
-## Upload Paper
+```http
+GET /api/papers
+GET /api/papers/:id
+```
+
+Upload PDF:
 
 ```http
 POST /api/upload
 ```
 
----
-
-## Generate Summary
+Generate summary:
 
 ```http
 POST /api/summary
+POST /api/papers/:id/summary
 ```
 
----
+Generate concepts:
 
-## Generate Flashcards
+```http
+GET /api/concepts/:paperId
+```
+
+Generate flashcards:
 
 ```http
 POST /api/flashcards
+POST /api/papers/:id/flashcards
 ```
 
----
-
-## Generate Quiz
+Generate quiz:
 
 ```http
 POST /api/quiz
+POST /api/papers/:id/quiz
 ```
 
----
+## Groq Setup
 
-# 🧠 Future Improvements
+1. Create a Groq account.
+2. Generate an API key.
+3. Set GROQ_API_KEY in backend/.env.
+4. Restart the backend.
 
-* PDF text extraction
-* Authentication system
-* Research paper search
-* AI chat assistant
-* Export summaries as PDF
-* Multi-user support
-* Cloud deployment
+If the key is missing, the app falls back to generated mock data and still remains usable for local development.
 
----
+## MongoDB Setup
 
-# 🔐 Environment Variables
+MongoDB is optional during local development. If MONGODB_URI is blank, the app uses the local JSON fallback automatically.
 
-| Variable     | Description                     |
-| ------------ | ------------------------------- |
-| PORT         | Backend port                    |
-| MONGODB_URI  | MongoDB Atlas connection string |
-| GROQ_API_KEY | Groq AI API key                 |
-| NODE_ENV     | Development/Production mode     |
-| CORS_ORIGIN  | Frontend URL                    |
+To enable MongoDB:
 
----
+```env
+MONGODB_URI=mongodb://localhost:27017/research-papers
+```
 
-# 🚀 Deployment Ideas
+or use a MongoDB Atlas connection string.
 
-## Frontend
+## Local JSON Fallback
 
-* Vercel
-* Netlify
+The backend includes a resilient local JSON storage layer so the app continues to work without MongoDB. The health endpoint reports the database status accordingly.
 
-## Backend
+## Testing
 
-* Render
-* Railway
-* Cyclic
+Frontend build:
 
-## Database
+```bash
+npm run build
+```
 
-* MongoDB Atlas
+Backend health check:
 
----
+```bash
+curl http://localhost:5000/api/health
+```
 
-# 👨‍💻 Author
+Manual QA flow:
+1. Upload a valid PDF
+2. Verify the paper appears in the dashboard
+3. Generate summary
+4. Check concepts
+5. Generate flashcards and flip through them
+6. Generate a quiz and answer it
+7. Confirm the score result is shown
 
-### Abhyudai Ajax
+## Screenshots
 
-GitHub:
-[https://github.com/Abhyudai-ajax](https://github.com/Abhyudai-ajax)
+Add screenshots here after running the app locally.
+
+## Deployment
+
+The app is ready for standard Vite + Express deployment patterns:
+- Frontend: Vercel or similar
+- Backend: Render, Railway, or Netlify Functions-style hosting
+- Database: optional MongoDB Atlas or JSON fallback for local testing
+
+## Author
+
+Abhyudai Ajax
 
 ---
 

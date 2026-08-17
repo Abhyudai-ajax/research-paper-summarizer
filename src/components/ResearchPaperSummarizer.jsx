@@ -322,7 +322,7 @@ const ResearchPaperSummarizer = () => {
     <div className="space-y-6">
       <button
         onClick={() => setCurrentPage('dashboard')}
-        className="bg-white hover:bg-gray-50 border border-gray-200 text-indigo-650 px-4 py-2 rounded-xl font-bold flex items-center gap-2 shadow-sm transition-all active:scale-95"
+        className="bg-white hover:bg-gray-50 border border-gray-200 text-indigo-700 px-4 py-2 rounded-xl font-bold flex items-center gap-2 shadow-sm transition-all active:scale-95"
       >
         ← Back to Dashboard Library
       </button>
@@ -460,7 +460,7 @@ const ResearchPaperSummarizer = () => {
                 <button
                   onClick={() => generateQuiz()}
                   disabled={isProcessing}
-                  className="bg-gradient-to-r from-emerald-600 to-teal-605 text-white px-8 py-3 rounded-xl font-bold hover:shadow-lg active:scale-95 transition-all disabled:opacity-50"
+                  className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-8 py-3 rounded-xl font-bold hover:shadow-lg active:scale-95 transition-all disabled:opacity-50"
                 >
                   {isProcessing ? 'Creating Quiz...' : 'Generate Quiz Questions'}
                 </button>
@@ -483,12 +483,12 @@ const ResearchPaperSummarizer = () => {
             <span className="text-4xl bg-indigo-50 p-1.5 rounded-xl border border-indigo-100 shadow-inner">🧠</span>
             <div>
               <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight leading-none">ResearchPaper</h1>
-              <span className="text-xs font-semibold text-indigo-650 tracking-wider uppercase">AI Summarizer & Concepts visualizer</span>
+              <span className="text-xs font-semibold text-indigo-700 tracking-wider uppercase">AI Summarizer & Concepts visualizer</span>
             </div>
           </div>
           <button
             onClick={() => setCurrentPage('dashboard')}
-            className="px-6 py-2 bg-gradient-to-r from-indigo-600 to-indigo-750 text-white rounded-xl font-bold text-sm hover:shadow-md active:scale-95 transition-all"
+            className="px-6 py-2 bg-gradient-to-r from-indigo-600 to-indigo-700 text-white rounded-xl font-bold text-sm hover:shadow-md active:scale-95 transition-all"
           >
             Dashboard Library
           </button>
@@ -532,7 +532,7 @@ const ResearchPaperSummarizer = () => {
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setActiveExplanation(null)}
-                className="bg-indigo-650 hover:bg-indigo-750 text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow-md hover:shadow-lg transition-all active:scale-95"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow-md hover:shadow-lg transition-all active:scale-95"
               >
                 Understood, close drawer
               </button>
@@ -675,7 +675,7 @@ const QuizMode = ({ questions }) => {
     <div className="space-y-6 max-w-2xl mx-auto py-2">
       <div className="flex justify-between items-center text-sm font-bold text-gray-500 px-1">
         <span>Question {currentIndex + 1} of {questions.length}</span>
-        <span className="text-indigo-650 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100 shadow-inner">
+        <span className="text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100 shadow-inner">
           Score: {score}
         </span>
       </div>
@@ -733,7 +733,7 @@ const QuizMode = ({ questions }) => {
       {isAnswered && (
         <button
           onClick={handleNext}
-          className="w-full bg-gradient-to-r from-indigo-600 to-indigo-750 text-white py-3.5 rounded-xl font-bold shadow-md hover:shadow-lg transition-all active:scale-95"
+          className="w-full bg-gradient-to-r from-indigo-600 to-indigo-700 text-white py-3.5 rounded-xl font-bold shadow-md hover:shadow-lg transition-all active:scale-95"
         >
           {currentIndex === questions.length - 1 ? 'Finish Assessment' : 'Next Question →'}
         </button>
